@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VasoRate</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#00a86b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VasoRate">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<meta name="claude:search" content="VasoRate: kalkulator dosis obat vasoaktif emergensi (norepinefrin, dobutamin, dopamin) yang mengubah dosis mcg/kg/menit menjadi kecepatan syringe pump dalam mL/jam. Pengguna mengisi berat badan, pengenceran, dan dosis, lalu melihat laju pompa, tabel titrasi, dan perhitungan balik dari mL/jam ke dosis. Tampilan seperti label obat berwarna hijau dan merah muda.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eaf7f0);--mut:light-dark(#4a4f4c,#9fb8ab);--em:#00a86b;--emd:light-dark(#007a4e,#3fd69b);--pk:light-dark(#ffd6e0,#4a1f2b);--pki:light-dark(#5a1022,#ffd6e0);--ln:light-dark(#d9e3de,#1d3a2d);--fld:light-dark(#f4f8f6,#0a2117)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1100px;margin:0 auto;padding:0 16px}
+h1,h2{font-weight:800;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--em);color:#04140d;padding:18px 0 0}
+header h1{font-size:clamp(28px,5vw,42px)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#inst{border:0;background:#04140d;color:#fff;border-radius:999px;padding:10px 16px;min-height:44px;font-weight:600;cursor:pointer}
+header p{margin:6px 0 14px;font-size:15px;max-width:60ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:0;background:rgba(255,255,255,.35);color:#04140d;padding:12px 18px;border-radius:10px 10px 0 0;font-weight:800;min-height:48px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+</style>
+<header>
+  <div class="w">
+    <div class="hd"><h1>VasoRate</h1><button id="inst" hidden>Pasang aplikasi</button></div>
+    <p>Kalkulator syringe pump norepinefrin, dobutamin, dopamin — isi BB, pengenceran, dan dosis; laju pompa (mL/jam) langsung muncul.</p>
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-d="ne" aria-selected="true">Norepinefrin</button>
+      <button role="tab" data-d="dobu" aria-selected="false">Dobutamin</button>
+      <button role="tab" data-d="dopa" aria-selected="false">Dopamin</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding:20px 0}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{border:2px solid var(--ln);border-radius:14px;padding:16px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+label:first-child{margin-top:0}
+.in{display:flex;align-items:stretch;border:2px solid var(--ln);border-radius:10px;background:var(--fld);overflow:hidden}
+.in input{flex:1;border:0;background:transparent;padding:10px 12px;font-size:20px;font-weight:600;width:100%}
+.in input:focus{outline:none}.in:focus-within{border-color:var(--em)}
+.in span{padding:10px 12px;color:var(--mut);font-size:14px;display:flex;align-items:center;white-space:nowrap}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{border:2px solid var(--ln);background:var(--bg);border-radius:999px;padding:8px 12px;min-height:40px;font-size:14px;cursor:pointer}
+.chips button.on{background:var(--em);border-color:var(--em);color:#04140d;font-weight:600}
+.unit{display:flex;gap:6px;margin-top:6px}
+.unit button{flex:1;border:2px solid var(--ln);background:var(--bg);border-radius:8px;padding:8px;min-height:40px;font-size:14px;cursor:pointer}
+.unit button.on{border-color:var(--em);background:var(--fld);font-weight:600}
+.hint{font-size:13px;color:var(--mut);margin-top:4px}
+.res{background:var(--pk);color:var(--pki);border-radius:14px;padding:18px}
+.res .k{font-size:14px;font-weight:600}
+.big{font-size:clamp(56px,12vw,88px);font-weight:800;line-height:1;margin:4px 0}
+.big small{font-size:22px;font-weight:600}
+.res dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:12px 0 0;font-size:15px}
+.res dd{margin:0;font-weight:800;text-align:right}
+.warn{margin-top:10px;font-weight:600;font-size:14px}
+.warn:empty{display:none}
+</style>
+<div class="w main">
+  <section class="card" aria-label="Input">
+    <label for="bb">Berat badan</label>
+    <div class="in"><input id="bb" inputmode="decimal" autocomplete="off" value="60"><span>kg</span></div>
+
+    <label>Pengenceran cepat</label>
+    <div class="chips" id="presets"></div>
+
+    <div class="row">
+      <div>
+        <label for="mg">Obat dalam spuit</label>
+        <div class="in"><input id="mg" inputmode="decimal" autocomplete="off"><span>mg</span></div>
+      </div>
+      <div>
+        <label for="vol">Volume total</label>
+        <div class="in"><input id="vol" inputmode="decimal" autocomplete="off"><span>mL</span></div>
+      </div>
+    </div>
+    <label for="sed">Kekuatan sediaan (ampul/vial)</label>
+    <div class="in"><input id="sed" inputmode="decimal" autocomplete="off"><span>mg/mL</span></div>
+    <div class="hint" id="sedhint"></div>
+
+    <label for="dose">Dosis</label>
+    <div class="in"><input id="dose" inputmode="decimal" autocomplete="off"><span id="du">mcg/kg/mnt</span></div>
+    <div class="unit" id="unitbox"><button data-u="kg" class="on">mcg/kg/menit</button><button data-u="min">mcg/menit</button></div>
+    <div class="chips" id="dchips"></div>
+  </section>
+
+  <section aria-label="Hasil">
+    <div class="res">
+      <div class="k">Jalankan syringe pump</div>
+      <div class="big"><span id="rate">–</span> <small>mL/jam</small></div>
+      <dl>
+        <dt>Konsentrasi</dt><dd id="conc">–</dd>
+        <dt>Dosis setara</dt><dd id="eq">–</dd>
+        <dt>Cara meracik</dt><dd id="mix">–</dd>
+        <dt>Spuit habis dalam</dt><dd id="dur">–</dd>
+      </dl>
+      <div class="warn" id="warn"></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <label for="rv">Hitung balik: pompa sekarang berjalan</label>
+      <div class="in"><input id="rv" inputmode="decimal" autocomplete="off" placeholder="mis. 5"><span>mL/jam</span></div>
+      <div class="hint" style="font-size:16px;color:var(--ink);margin-top:8px">= <b id="rvo">–</b></div>
+    </div>
+  </section>
+</div>
+
+<style>
+.tt{padding:0 0 20px}
+.tt h2{font-size:24px;margin-bottom:10px}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:15px}
+.bar .t{height:26px;background:var(--fld);border-radius:6px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--em)}
+.bar.hi .t i{background:#e24b6c}
+.bar b{text-align:right}
+.bar.cur{font-weight:800}
+.bar.cur .t{outline:2px solid var(--ink)}
+</style>
+<section class="w tt">
+  <h2>Tabel titrasi</h2>
+  <div class="hint" style="margin-bottom:10px" id="ttsub"></div>
+  <div class="bars" id="bars"></div>
+</section>
+
+<style>
+.ref{background:var(--em);color:#04140d;padding:24px 0}
+.ref h2{font-size:24px;margin-bottom:10px}
+.ref ul{margin:0;padding-left:1.2em;max-width:75ch}
+.ref li{margin:4px 0}
+.foot{padding:20px 0 32px;font-size:13px;color:var(--mut)}
+.foot code{background:var(--fld);padding:2px 6px;border-radius:4px}
+</style>
+<section class="ref">
+  <div class="w">
+    <h2 id="refh">Catatan obat</h2>
+    <ul id="refl"></ul>
+  </div>
+</section>
+<footer class="w foot">
+  Rumus: <code>mL/jam = dosis (mcg/kg/menit) × BB (kg) × 60 ÷ konsentrasi (mcg/mL)</code>. Untuk dosis mcg/menit, BB tidak dipakai.<br>
+  Alat bantu hitung, bukan pengganti order DPJP, protokol RS, maupun double-check perawat. Periksa ulang sediaan dan pengenceran sebelum memulai.
+</footer>
+
+<script>
+{
+const D={
+ ne:{n:'Norepinefrin',sed:1,sedTxt:'Sediaan umum: 4 mg/4 mL (1 mg/mL).',
+  pre:[[4,50],[8,50],[16,50]],dose:0.1,unit:'kg',
+  chips:[0.05,0.1,0.2,0.3,0.5],steps:[0.02,0.05,0.1,0.15,0.2,0.3,0.4,0.5,0.75,1],
+  lo:0.01,hi:1,hiTxt:'Dosis >1 mcg/kg/menit: syok refrakter — pertimbangkan vasopresin/epinefrin tambahan & evaluasi ulang penyebab.',
+  minChips:[2,5,10,20],
+  ref:['Vasopresor lini pertama syok septik; target MAP ≥65 mmHg.','Rentang lazim 0,05–0,5 mcg/kg/menit; mulai rendah, titrasi tiap 5–15 menit sesuai MAP.','Idealnya via CVC; jalur perifer (vena besar, proksimal) boleh sementara dengan pemantauan ketat tanda ekstravasasi.','Pelarut: D5% atau NaCl 0,9%. Jalur terpisah, jangan di-bolus/flush dari jalur yang sama.','Ganti spuit sebelum habis (siapkan spuit kedua) agar MAP tidak drop saat pergantian.']},
+ dobu:{n:'Dobutamin',sed:12.5,sedTxt:'Sediaan umum: 250 mg/20 mL (12,5 mg/mL); cek kemasan, ada juga 250 mg/5 mL.',
+  pre:[[250,50],[500,50]],dose:5,unit:'kg',
+  chips:[2.5,5,7.5,10,15,20],steps:[2,2.5,5,7.5,10,12.5,15,17.5,20],
+  lo:2,hi:20,hiTxt:'Dosis >20 mcg/kg/menit di atas rentang lazim — risiko takiaritmia & iskemia meningkat.',
+  minChips:[],
+  ref:['Inotropik (β1) untuk curah jantung rendah/syok kardiogenik dengan tekanan darah yang masih memadai.','Rentang lazim 2–20 mcg/kg/menit; mulai 2–5, naikkan bertahap.','Dapat menurunkan tekanan darah (efek β2) — sering dikombinasi dengan norepinefrin bila hipotensi.','Waspadai takikardia, aritmia, dan iskemia miokard.','Tidak kompatibel dengan natrium bikarbonat/larutan basa.']},
+ dopa:{n:'Dopamin',sed:40,sedTxt:'Sediaan umum: 200 mg/5 mL (40 mg/mL).',
+  pre:[[200,50],[400,50]],dose:5,unit:'kg',
+  chips:[2,5,7.5,10,15,20],steps:[2,3,5,7.5,10,12.5,15,17.5,20],
+  lo:2,hi:20,hiTxt:'Dosis >20 mcg/kg/menit di atas rentang lazim — pertimbangkan beralih ke norepinefrin.',
+  minChips:[],
+  ref:['Efek tergantung dosis: ~2–5 dominan dopaminergik/β1 ringan, ~5–10 β1 (inotropik), >10 α1 (vasokonstriksi).','Rentang lazim 2–20 mcg/kg/menit.','Lebih aritmogenik daripada norepinefrin; bukan pilihan pertama pada syok septik (alternatif pada bradikardia relatif).','Idealnya via CVC; risiko nekrosis bila ekstravasasi.','Diinaktivasi larutan basa — jangan dicampur dengan bikarbonat.']}
+};
+const $=id=>document.getElementById(id);
+const num=v=>{v=String(v).replace(',','.').trim();const x=parseFloat(v);return isFinite(x)?x:NaN};
+const f=(x,d=2)=>isFinite(x)?(+x.toFixed(d)).toLocaleString('id-ID',{maximumFractionDigits:d}):'–';
+let cur='ne',unit='kg';
+let store={};try{store=JSON.parse(localStorage.getItem('vasorate.v1')||'{}')}catch(e){}
+const save=()=>{try{store[cur]={mg:$('mg').value,vol:$('vol').value,sed:$('sed').value,dose:$('dose').value,unit};store.bb=$('bb').value;localStorage.setItem('vasorate.v1',JSON.stringify(store))}catch(e){}};
+if(store.bb)$('bb').value=store.bb;
+
+function load(d){
+  cur=d;const o=D[d],s=store[d]||{};
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.d===d));
+  $('mg').value=s.mg||o.pre[0][0];$('vol').value=s.vol||o.pre[0][1];$('sed').value=s.sed||o.sed;
+  unit=d==='ne'?(s.unit||'kg'):'kg';
+  $('dose').value=s.dose||o.dose;
+  $('unitbox').style.display=d==='ne'?'flex':'none';
+  $('sedhint').textContent=o.sedTxt;
+  $('refh').textContent='Catatan '+o.n;
+  $('refl').innerHTML=o.ref.map(r=>'<li>'+r+'</li>').join('');
+  calc();
+}
+function calc(){
+  const o=D[cur],bb=num($('bb').value),mg=num($('mg').value),vol=num($('vol').value),sed=num($('sed').value),dose=num($('dose').value);
+  const c=mg*1000/vol;
+  document.querySelectorAll('#unitbox button').forEach(b=>b.classList.toggle('on',b.dataset.u===unit));
+  $('du').textContent=unit==='kg'?'mcg/kg/mnt':'mcg/mnt';
+  const perKg=unit==='kg';
+  const rate=perKg?dose*bb*60/c:dose*60/c;
+  $('rate').textContent=f(rate,1);
+  $('conc').textContent=isFinite(c)?f(c,1)+' mcg/mL':'–';
+  $('eq').textContent=perKg?(isFinite(dose*bb)?f(dose*bb,1)+' mcg/menit':'–'):(isFinite(dose/bb)?f(dose/bb,3)+' mcg/kg/menit':'–');
+  const vd=mg/sed;
+  $('mix').textContent=isFinite(vd)&&vd<=vol?f(vd,1)+' mL obat + '+f(vol-vd,1)+' mL pelarut':'cek sediaan';
+  const h=vol/rate;
+  $('dur').textContent=isFinite(h)&&rate>0?(h>=1?Math.floor(h)+' jam '+Math.round((h%1)*60)+' mnt':Math.round(h*60)+' menit'):'–';
+  const dk=perKg?dose:dose/bb;
+  let w='';
+  if(isFinite(dk)&&dk>o.hi)w='⚠ '+o.hiTxt;
+  else if(isFinite(dk)&&dk>0&&dk<o.lo)w='Dosis di bawah rentang lazim ('+f(o.lo,2)+' mcg/kg/menit).';
+  if(isFinite(rate)&&rate>0&&rate<0.1)w+=(w?' ':'')+'Laju <0,1 mL/jam sulit akurat — pertimbangkan pengenceran lebih encer.';
+  $('warn').textContent=w;
+  // presets
+  $('presets').innerHTML=o.pre.map(p=>'<button data-mg="'+p[0]+'" data-v="'+p[1]+'" class="'+(p[0]==mg&&p[1]==vol?'on':'')+'">'+p[0]+' mg / '+p[1]+' mL<br><small>'+f(p[0]*1000/p[1],0)+' mcg/mL</small></button>').join('');
+  const ch=perKg?o.chips:o.minChips;
+  $('dchips').innerHTML=ch.map(x=>'<button data-x="'+x+'" class="'+(x==dose?'on':'')+'">'+f(x,2)+'</button>').join('');
+  // table
+  const st=perKg?o.steps:[1,2,4,6,8,10,15,20,30];
+  const rows=st.map(s=>[s,perKg?s*bb*60/c:s*60/c]);
+  const mx=Math.max(...rows.map(r=>r[1]).filter(isFinite),1);
+  $('ttsub').textContent=(isFinite(bb)?'BB '+f(bb,1)+' kg · ':'')+(isFinite(c)?f(c,1)+' mcg/mL':'');
+  $('bars').innerHTML=rows.map(([s,r])=>{const sk=perKg?s:s/bb;return '<div class="bar'+(s==dose?' cur':'')+(sk>o.hi?' hi':'')+'"><span>'+f(s,2)+' '+(perKg?'mcg/kg/mnt':'mcg/mnt')+'</span><div class="t"><i style="width:'+(isFinite(r)?Math.min(100,r/mx*100):0)+'%"></i></div><b>'+f(r,1)+' mL/j</b></div>'}).join('');
+  // reverse
+  const rv=num($('rv').value);
+  $('rvo').textContent=isFinite(rv)&&isFinite(c)?(f(rv*c/(60*bb),3)+' mcg/kg/menit ('+f(rv*c/60,1)+' mcg/menit)'):'–';
+  save();
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)load(b.dataset.d)});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('mg').value=b.dataset.mg;$('vol').value=b.dataset.v;calc()});
+$('dchips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('dose').value=String(b.dataset.x).replace('.',',');calc()});
+$('unitbox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.u===unit)return;
+  const bb=num($('bb').value),d=num($('dose').value);unit=b.dataset.u;
+  if(isFinite(d)&&isFinite(bb)&&bb>0)$('dose').value=f(unit==='min'?d*bb:d/bb,unit==='min'?1:3);calc()});
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',calc));
+load('ne');
+let dp=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('inst').hidden=false});
+$('inst').addEventListener('click',async()=>{if(!dp)return;dp.prompt();try{await dp.userChoice}catch(e){}dp=null;$('inst').hidden=true});
+addEventListener('appinstalled',()=>{$('inst').hidden=true});
+if('serviceWorker' in navigator&&document.querySelector('link[rel=manifest]')&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
